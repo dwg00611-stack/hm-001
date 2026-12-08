@@ -1,0 +1,51 @@
+name: Build Windows Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-windows.yml'
+
+env:
+  FLUTTER_VERSION: '3.47.2'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 设置时区 +08:00
+        shell: pwsh
+        run: Set-TimeZone -Id 'China Standard Time'
+
+      - name: 获取依赖
+        run: flutter pub get
+
+      - name: 编译 Windows Release
+        run: flutter build windows --release --no-pub
+
+      - name: 打包 Windows 产物
+        shell: pwsh
+        run: |
+          $releaseDir = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $releaseDir)) {
+            throw "未找到编译输出目录: $releaseDir"
+          }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "$releaseDir\*" -DestinationPath "dist\Hongmeng-Windows-x64.zip" -Force
+
+      - name: 上传 Windows 压缩包
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hongmeng-Windows-x64
+          path: dist/Hongmeng-Windows-x64.zip
+          retention-days: 14
